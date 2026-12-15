@@ -66,6 +66,79 @@ class StorageManagerClass {
     try { this.store.setItem(key, JSON.stringify(value)); } catch (e) { /* cota cheia etc. */ }
   }
 
+  exportSave() {
+    return {
+      format: 'asfalto-rush-save',
+      version: 1,
+      data: {
+        [STORAGE_KEYS.SETTINGS]: { ...this.getSettings() },
+        [STORAGE_KEYS.RECORDS]: JSON.parse(JSON.stringify(this.getRecords())),
+        [STORAGE_KEYS.WALLET]: JSON.parse(JSON.stringify(this.getWallet())),
+        [STORAGE_KEYS.RANKING]: JSON.parse(JSON.stringify(this.getRanking())),
+        [STORAGE_KEYS.PLAYER_NAME]: this.getPlayerName()
+      }
+    };
+  }
+
+  validateSave(save) {
+    const invalid = () => { throw new Error('Arquivo de save inválido ou incompatível.'); };
+    if (!save || typeof save !== 'object' || Array.isArray(save)
+      || save.format !== 'asfalto-rush-save' || save.version !== 1
+      || !save.data || typeof save.data !== 'object' || Array.isArray(save.data)) invalid();
+
+    const data = save.data;
+    const settings = data[STORAGE_KEYS.SETTINGS];
+    const records = data[STORAGE_KEYS.RECORDS];
+    const wallet = data[STORAGE_KEYS.WALLET];
+    const ranking = data[STORAGE_KEYS.RANKING];
+    const playerName = data[STORAGE_KEYS.PLAYER_NAME];
+    const isObject = (value) => value && typeof value === 'object' && !Array.isArray(value);
+    const isNonnegativeNumber = (value) => Number.isFinite(value) && value >= 0;
+    if (!isObject(settings) || !isObject(records) || !isObject(wallet)
+      || !Array.isArray(ranking) || typeof playerName !== 'string'
+      || typeof settings.musicOn !== 'boolean' || typeof settings.sfxOn !== 'boolean'
+      || !Number.isFinite(settings.masterVolume) || settings.masterVolume < 0 || settings.masterVolume > 1
+      || !['normal', 'reduced', 'off'].includes(settings.shake)
+      || ['highContrast', 'particles', 'flashes', 'showFps'].some((key) => typeof settings[key] !== 'boolean')
+      || typeof settings.truckSkin !== 'string'
+      || (settings.keyBindings !== null && !isObject(settings.keyBindings))
+      || !isNonnegativeNumber(wallet.gears)
+      || !Array.isArray(wallet.unlockedSkins)
+      || wallet.unlockedSkins.some((skin) => typeof skin !== 'string')
+      || ranking.some((entry) => !isObject(entry) || typeof entry.name !== 'string'
+        || !isNonnegativeNumber(entry.score) || !isNonnegativeNumber(entry.distance))) invalid();
+
+    for (const mode of MODE_ORDER) {
+      const record = records[mode];
+      if (!isObject(record) || !isNonnegativeNumber(record.score) || !isNonnegativeNumber(record.distance)) invalid();
+    }
+    return data;
+  }
+
+  importSave(save) {
+    const data = this.validateSave(save);
+    const keys = Object.values(STORAGE_KEYS);
+    const previous = new Map(keys.map((key) => [key, this.store.getItem(key)]));
+    try {
+      keys.forEach((key) => this.store.setItem(key, JSON.stringify(data[key])));
+    } catch (error) {
+      previous.forEach((value, key) => {
+        try {
+          if (value === null) this.store.removeItem(key);
+          else this.store.setItem(key, value);
+        } catch { /* Retain the original write error. */ }
+      });
+      console.error('Não foi possível gravar o save importado:', error);
+      throw new Error('Não foi possível substituir o save atual.');
+    }
+
+    this._settings = null;
+    this._records = null;
+    this._wallet = null;
+    this._ranking = null;
+    this._playerName = null;
+  }
+
   // ---------- Configurações ----------
   getSettings() {
     if (!this._settings) {

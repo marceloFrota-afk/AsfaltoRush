@@ -163,6 +163,7 @@ Outros pontos de troca:
 
 ## 6. Acessibilidade e configurações (salvas no localStorage)
 Música on/off, efeitos sonoros on/off, volume geral, tremor de tela (normal/reduzido/desligado), alto contraste, partículas e rastro on/off, flashes on/off, mostrar FPS e apagar recordes. O remapeamento de teclas já está estruturado: `settings.keyBindings` substitui `DEFAULT_KEY_BINDINGS`.
+Na seção **SAVES**, exporte os dados locais para um arquivo JSON ou importe um arquivo salvo anteriormente. A importação valida o arquivo e pede confirmação antes de substituir configurações, recordes, carteira e ranking.
 
 ## 7. Expansão futura (já estruturado, não implementado)
 - **Loja/cosméticos:** as engrenagens se acumulam em `StorageManager.getWallet().gears`, e as pinturas ficam em `cosmetics.js`.
